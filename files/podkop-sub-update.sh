@@ -32,6 +32,9 @@ SUB_URL="${SUB_URL:-$(uci -q get podkop_sub.settings.url)}"
 
 # сколько кандидатов проверять реальным прокси-хендшейком за один прогон
 LIMIT=40
+# ручные узлы (не из подписки) — явный список, а не «всё, чего не хватило в выборке»
+MANUAL_FILE="/etc/podkop_sub_manual"
+MANUAL_MAX=3
 # сколько ждать, пока Podkop поднимет outbounds и urltest их прощупает
 PROBE_WAIT=45
 
@@ -114,13 +117,18 @@ apply_list() { # apply_list <файл со ссылками>
     /etc/init.d/podkop restart >/dev/null 2>&1
 }
 
-# 1) ручные узлы (не из подписки) — сохраняем как есть
+# 1) ручные узлы — только из файла MANUAL_FILE.
+# ВАЖНО: не выводить их из текущего списка. Подписка отдаёт разное число серверов
+# от запроса к запросу, поэтому «нет в этой выборке» != «ручной узел»: при такой
+# логике список рос от прогона к прогону (накопилось 107 узлов).
 : > "$TMP/manual"
-for L in $CUR; do
-    H=$(host_of "$L"); [ -n "$H" ] || continue
-    grep -qxF "$H" "$TMP/seen" && continue
-    printf '%s\n' "$L" >> "$TMP/manual"
-done
+if [ -f "$MANUAL_FILE" ]; then
+    while IFS= read -r L; do
+        [ -n "$L" ] || continue
+        printf '%s\n' "$L" >> "$TMP/manual"
+    done < "$MANUAL_FILE"
+    head -n "$MANUAL_MAX" "$TMP/manual" > "$TMP/manual.cap" 2>/dev/null && mv "$TMP/manual.cap" "$TMP/manual"
+fi
 
 # 2) кандидаты — до LIMIT лучших по ICMP
 cut -d' ' -f2- "$TMP/rank" | head -n "$LIMIT" > "$TMP/cand"
