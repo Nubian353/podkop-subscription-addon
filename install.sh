@@ -126,6 +126,7 @@ fi
 if [ -n "$SUB_URL" ]; then
     # на чистой системе uci не создаёт новый файл конфига сам
     [ -f /etc/config/podkop_sub ] || : > /etc/config/podkop_sub
+    [ -f /etc/podkop_sub_manual ] || : > /etc/podkop_sub_manual
     uci -q delete podkop_sub.settings >/dev/null 2>&1
     uci set podkop_sub.settings=settings
     uci set podkop_sub.settings.url="$SUB_URL"
